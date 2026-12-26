@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MinePaint</title>
+<link rel="canonical" href="https://qozaworks.pl/minepaint">
+<noscript><meta http-equiv="refresh" content="2; url=https://qozaworks.pl/minepaint"></noscript>
+<style>
+  :root { color-scheme: light; --bg:#e9e9e6; --grid:#00000012; --fg:#222; }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; --bg:#1d1e20; --grid:#ffffff0d; --fg:#ddd; }
+  }
+  body {
+    margin: 0; min-height: 100vh; min-height: 100dvh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px;
+    background: var(--bg); color: var(--fg); font: 15px system-ui, sans-serif;
+  }
+  canvas { width: min(88vw, 552px); height: auto; image-rendering: pixelated; }
+  a { color: inherit; text-underline-offset: 4px; }
+</style>
+</head>
+<body>
+<canvas id="canvas" width="368" height="208" role="img" aria-label="MinePaint"></canvas>
+<a href="https://qozaworks.pl/minepaint">Open qozaworks.pl/minepaint</a>
+<script>
+  const TARGET = "https://qozaworks.pl/minepaint";
+  const DURATION = 1800; // time to build the lettering (ms)
+
+  const letters = {
+    M: ["10001","11011","10101","10001","10001"],
+    I: ["1","1","1","1","1"],
+    N: ["1001","1101","1011","1001","1001"],
+    E: ["111","100","110","100","111"],
+    P: ["110","101","110","100","100"],
+    A: ["010","101","111","101","101"],
+    T: ["111","010","010","010","010"]
+  };
+
+  const ctx = document.getElementById("canvas").getContext("2d");
+  const B = 16; // block size
+  const grid = getComputedStyle(document.documentElement).getPropertyValue("--grid");
+  ctx.fillStyle = grid;
+  for (let x = 0; x < 368; x += B) ctx.fillRect(x, 0, 1, 208);
+  for (let y = 0; y < 208; y += B) ctx.fillRect(0, y, 368, 1);
+
+  const blocks = [];
+  function word(text, row, grass) {
+    const width = [...text].reduce((s, l) => s + letters[l][0].length + 1, -1);
+    let col = Math.floor((23 - width) / 2);
+    for (const l of text) {
+      letters[l].forEach((line, y) => [...line].forEach((p, x) => {
+        if (p === "1") blocks.push({ x: col + x, y: row + y, grass, top: y === 0 || letters[l][y - 1][x] !== "1" });
+      }));
+      col += letters[l][0].length + 1;
+    }
+  }
+  word("MINE", 1, true);
+  word("PAINT", 7, false);
+  blocks.sort((a, b) => a.x - b.x || b.y - a.y);
+
+  // 8×8 texture with random grain, like a block
+  function block({ x, y, grass, top }) {
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+      const green = grass && top && j < 2 + (i % 3 === 0);
+      const [h, s, l] = green ? [96, 48, 42] : grass ? [26, 42, 34] : [0, 0, 52];
+      ctx.fillStyle = `hsl(${h} ${s}% ${l + Math.random() * 12 - 6}%)`;
+      ctx.fillRect(x * B + i * 2, y * B + j * 2, 2, 2);
+    }
+  }
+
+  const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : DURATION;
+  let drawn = 0, start;
+  requestAnimationFrame(function frame(t) {
+    start ??= t;
+    const count = duration ? Math.min(blocks.length, Math.ceil((t - start) / duration * blocks.length)) : blocks.length;
+    while (drawn < count) block(blocks[drawn++]);
+    if (drawn < blocks.length) requestAnimationFrame(frame);
+    else setTimeout(() => location.replace(TARGET), 500);
+  });
+</script>
+</body>
+</html>
